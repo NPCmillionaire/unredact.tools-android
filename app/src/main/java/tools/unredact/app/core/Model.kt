@@ -30,6 +30,8 @@ class Report(val label: String) {
     /** EXIF orientation (1..8); the scrubber bakes it into the pixels. */
     var orientation: Int = 1
     var gps: GeoPoint? = null
+    /** Width of the decoded (rotated) bitmap that pixel detections were made on; 0 = none ran. */
+    var pixelWidth: Int = 0
     val findings = mutableListOf<Finding>()
     val facts = linkedMapOf<Fact, MutableList<String>>()
     val errors = mutableListOf<String>()
