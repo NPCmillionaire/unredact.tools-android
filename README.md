@@ -12,12 +12,13 @@ See what your photos give away, then scrub it. The phone counterpart of [unredac
 | `.../vision/` | YuNet face detection (same model as desktop) run by `core/TinyOnnx.kt`, a ~300-line pure-Kotlin ONNX interpreter; zxing-cpp for QR/barcodes. |
 | `.../io/Files.kt` | Reads originals (`ACCESS_MEDIA_LOCATION` + `setRequireOriginal`, or Android hides GPS), neutral output names, share/save. |
 | `.../ui/` | Compose screens; colors from the site's `site.css`. |
-| `fixtures-src/` | Generates leaky test images and golden findings from the desktop tool. |
+| `fixtures-src/` | Generates leaky test images and golden findings from the desktop tool, the showcase photo and the feature graphic. |
+| `store/` | Play listing graphics. |
 
 ## Build & test
 ```sh
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-./gradlew :app:testDebugUnitTest      # 29 JVM tests (Robolectric, native graphics)
+./gradlew :app:testDebugUnitTest      # 31 JVM tests (Robolectric, native graphics)
 ./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:bundleRelease          # needs keystore.properties, see PLAY_STORE.md
@@ -31,6 +32,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - **Face detection** matches OpenCV: every raw output tensor of the Kotlin forward pass is within 1e-3 of OpenCV DNN on the same input, and the shipping `FaceDetector` finds the same 3 faces in a public-domain NASA photo, at 1280px and at 12.6 MP (tiled). After *Blur faces*, YuNet finds none (`make_yunet_reference.py`, `FaceDetectorTest`).
 - **Fuzzing:** 600 truncated/bit-flipped files never crash the scanner.
 - **No network:** the merged manifest requests only `ACCESS_MEDIA_LOCATION`.
+
+- **UI:** `ScreenshotTest` drives the real share flow (intent → analysis → region editor → scrub → done) and renders every screen; the store screenshots in `store/` come from it.
 
 Not covered by JVM tests (needs a device): zxing-cpp native calls, HEIC/AVIF decode, share-sheet integration.
 

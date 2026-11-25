@@ -51,7 +51,12 @@ Works with JPEG, PNG, WebP, HEIC and AVIF. From the makers of the unredact.tools
 
 **Category:** Tools · **Tags:** Privacy, Photo editing · **Contact email (YOU):** a support address · **Website:** https://unredact.tools
 
-**Graphics (YOU, needs device or emulator):** 512×512 icon (export `ic_launcher` foreground on black), 1024×500 feature graphic, 2–8 phone screenshots: Home → review card with GPS/WHO facts → region editor → "25 → 0" result.
+**Graphics:** ready in `store/`: `icon_512.png`, `feature_graphic_1024x500.png`, and 4 phone screenshots (1233×2463) of the real app: Home → review (faces blurred, 18 leaks) → region editor → "18 → 0". Regenerate:
+```sh
+./gradlew :app:testDebugUnitTest --tests '*ScreenshotTest*' && cp app/build/screenshots/*.png store/
+fixtures-src/.venv/bin/python -I fixtures-src/make_feature_graphic.py
+```
+The demo photo is a public-domain NASA portrait with invented Pixel metadata (`fixtures-src/make_showcase.py`).
 
 ## 3. App content declarations
 **Privacy policy URL:** required. Suggest adding an "Android app" section to https://unredact.tools/privacy:

@@ -33,6 +33,7 @@ class Item(val id: Long, val uri: Uri, val name: String) {
     var options by mutableStateOf(ScrubOptions())
     var outcome by mutableStateOf<Outcome?>(null)
     var cleanFile by mutableStateOf<File?>(null)
+    var cleanPreview by mutableStateOf<Bitmap?>(null)
     val report: Report? get() = analysis?.report
     val preview: Bitmap? get() = analysis?.preview
     val loading: Boolean get() = analysis == null && error == null
@@ -53,7 +54,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         override fun faces(bitmap: Bitmap) = face.detect(bitmap)
         override fun codes(bitmap: Bitmap) = CodeDetector.detect(bitmap)
     }
-    private val analyzer = Analyzer(detectors)
+    private val analyzer = Analyzer(detectorsOverride ?: detectors)
     private val gate = Semaphore(2) // keep peak memory sane on batch picks
 
     fun open(uris: List<Uri>, viaShare: Boolean) {
@@ -95,6 +96,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     val o = withContext(Dispatchers.Default) { analyzer.scrub(item.analysis!!, item.options) }
                     item.cleanFile = withContext(Dispatchers.IO) { Files.writeClean(ctx, o.scrubbed.bytes, o.scrubbed.ext) }
+                    item.cleanPreview = withContext(Dispatchers.Default) { Analyzer.previewOf(o.scrubbed.bitmap) }
                     item.outcome = o
                 } catch (t: Throwable) {
                     item.error = "Scrub failed: ${t.message ?: t.javaClass.simpleName}"
@@ -115,6 +117,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             message = if (n > 0) "Saved $n clean ${if (n == 1) "copy" else "copies"} to Pictures/unredact" else "Could not save"
         }
+    }
+
+    companion object {
+        /** JVM tests (screenshots) swap in detectors that don't need zxing-cpp's native library. */
+        @androidx.annotation.VisibleForTesting
+        var detectorsOverride: PixelDetectors? = null
     }
 
     fun reset() {

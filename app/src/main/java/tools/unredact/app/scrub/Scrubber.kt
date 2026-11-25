@@ -99,8 +99,8 @@ object Scrubber {
     }
 
     /**
-     * Collapse each face to 8x8 pixels, scale back up and add noise (as vision.blur_faces does).
-     * An 8x8 average holds too little information to reconstruct or match a face.
+     * Collapse each face (plus 20% margin) to 4x4 pixels, scale back up and add noise.
+     * 16 averages hold too little to reconstruct or match a face; YuNet no longer finds one (FaceDetectorTest).
      */
     fun blurFaces(bmp: Bitmap, faces: List<Box>, rnd: Random = Random()) {
         val c = Canvas(bmp)

@@ -290,6 +290,10 @@ fun DoneScreen(vm: AppViewModel) {
                         Text(if (o.after.leakCount == 0) "leaks. Verified by re-scanning the clean copy." else "leaks left (your choice)",
                             style = MaterialTheme.typography.bodySmall, color = Ink.muted)
                     }
+                    item.cleanPreview?.let { bmp ->
+                        Spacer(Modifier.height(10.dp))
+                        PhotoWithBoxes(bmp, bmp.width, emptyList(), emptyList(), emptyList())
+                    }
                     if (o.after.leakCount > 0) {
                         Spacer(Modifier.height(6.dp))
                         o.after.sorted().filter { it.severity != Severity.INFO }.forEach { FindingRow(it) }

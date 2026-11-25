@@ -50,6 +50,7 @@ import tools.unredact.app.core.Box as PxBox
 import tools.unredact.app.core.Finding
 import tools.unredact.app.core.Report
 import tools.unredact.app.core.Severity
+import tools.unredact.app.scrub.Scrubber
 
 /** A word hidden under a redaction bar that slides away: the product in one gesture. */
 @Composable
@@ -147,7 +148,15 @@ fun PhotoWithBoxes(
     bitmap: Bitmap, pixelWidth: Int, faces: List<PxBox>, codes: List<PxBox>, regions: List<PxBox>,
     modifier: Modifier = Modifier, hideFaces: Boolean = false, hideCodes: Boolean = false,
 ) {
-    val img = remember(bitmap) { bitmap.asImageBitmap() }
+    // Preview the real blur (same function the scrubber uses), not a stand-in, so what you see is what you send.
+    val img = remember(bitmap, faces, hideFaces) {
+        if (!hideFaces || faces.isEmpty()) bitmap.asImageBitmap() else {
+            val k = bitmap.width.toFloat() / (if (pixelWidth > 0) pixelWidth else bitmap.width)
+            val copy = bitmap.copy(Bitmap.Config.ARGB_8888, true)
+            Scrubber.blurFaces(copy, faces.map { PxBox((it.x * k).toInt(), (it.y * k).toInt(), (it.w * k).toInt(), (it.h * k).toInt(), it.label) }, java.util.Random(7))
+            copy.asImageBitmap()
+        }
+    }
     Box(modifier.fillMaxWidth().aspectRatio(bitmap.width.toFloat() / bitmap.height).clip(RoundedCornerShape(8.dp))) {
         Image(img, null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)
         Canvas(Modifier.matchParentSize()) {
@@ -156,7 +165,7 @@ fun PhotoWithBoxes(
                 val tl = Offset(b.x * k, b.y * k); val sz = Size(b.w * k, b.h * k)
                 if (fill) drawRect(Color.Black, tl, sz) else drawRect(c, tl, sz, style = Stroke(2.dp.toPx()))
             }
-            faces.forEach { draw(it, Ink.med, hideFaces) }
+            if (!hideFaces) faces.forEach { draw(it, Ink.med, false) }
             codes.forEach { draw(it, Ink.high, hideCodes) }
             regions.forEach { draw(it, Color.Black, true) }
         }
