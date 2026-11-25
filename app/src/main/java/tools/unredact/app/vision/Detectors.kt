@@ -85,6 +85,7 @@ object CodeDetector {
         BarcodeReader(BarcodeReader.Options().apply { tryHarder = true; tryRotate = true; tryInvert = true })
     }
 
+    @Synchronized // one native reader, shared across the two analysis workers
     fun detect(bitmap: Bitmap): List<Box> {
         val bmp = if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap else bitmap.copy(Bitmap.Config.ARGB_8888, false)
         return reader.read(bmp, Rect(0, 0, bmp.width, bmp.height), 0).mapNotNull { r ->

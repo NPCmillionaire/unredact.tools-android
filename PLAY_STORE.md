@@ -1,0 +1,88 @@
+# Google Play submission kit
+
+Everything Play Console asks for, pre-filled. Items marked **YOU** need your account or a device.
+
+## 1. Account and testing gate (YOU)
+- [ ] Developer account ($25). New *personal* accounts must run a **closed test with 12+ testers opted in for 14 consecutive days** before production access opens. Start this first; it's the long pole.
+- [ ] Generate an upload key (keep it out of git; `keystore.properties` and `*.jks` are gitignored):
+  ```sh
+  keytool -genkeypair -v -keystore ~/keys/unredact-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
+  printf 'storeFile=/Users/cam/keys/unredact-upload.jks\nstorePassword=…\nkeyAlias=upload\nkeyPassword=…\n' > keystore.properties
+  ./gradlew :app:bundleRelease   # -> app/build/outputs/bundle/release/app-release.aab
+  ```
+- [ ] Enroll in Play App Signing (default). Upload the `.aab`, not an APK. Play serves per-ABI splits, so users download ~16 MB, not the 112 MB universal APK.
+
+## 2. Store listing
+**App name** (30 max): `unredact: Photo Metadata Scrub` (30)
+
+**Short description** (80 max):
+`See the GPS, serials & hidden video in your photos. Make a clean copy. Offline.` (79)
+
+**Full description** (4000 max):
+```
+Every photo you share can carry more than what's on screen: the exact GPS spot where it was taken, your phone's model and serial number, the time to the second, an uncropped thumbnail of the original, and on many phones a few seconds of hidden video.
+
+unredact shows you, in plain English, what the person you send a photo to can learn, then makes a clean copy and re-scans it to prove nothing survived.
+
+WHAT IT FINDS
+• WHERE: GPS coordinates, altitude, compass direction, city/country tags, time-zone
+• WHO: author and owner names, usernames in file paths, emails, tagged people, visible faces
+• DEVICE: phone make/model, camera and lens serial numbers, vendor MakerNote blobs
+• HIDDEN: motion-photo video, uncropped thumbnails, appended files, depth/HDR maps, AI-generation prompts
+• TRACKING: unique image IDs, document IDs, Content Credentials (C2PA) manifests
+• QR codes and boarding-pass barcodes that decode to your name and booking reference
+
+WHAT IT DOES
+• Rebuilds each photo from its visible pixels only, so no metadata block can survive
+• Bakes in rotation so the clean copy looks right everywhere
+• Blurs faces irreversibly (not a reversible mosaic)
+• Blacks out QR codes, barcodes and any area you mark
+• Renames files so the name doesn't reveal the capture date
+• Re-scans the result and shows you the before → after count
+
+HOW TO USE
+Share a photo from Photos or Gallery → "Scrub with unredact" → Share clean copy. Or open the app and choose photos.
+
+PRIVATE BY DESIGN
+unredact has no internet permission: it physically cannot upload your photos. No accounts, no ads, no analytics. Everything runs on your phone.
+
+Works with JPEG, PNG, WebP, HEIC and AVIF. From the makers of the unredact.tools desktop and web scanner.
+```
+
+**Category:** Tools · **Tags:** Privacy, Photo editing · **Contact email (YOU):** a support address · **Website:** https://unredact.tools
+
+**Graphics (YOU, needs device or emulator):** 512×512 icon (export `ic_launcher` foreground on black), 1024×500 feature graphic, 2–8 phone screenshots: Home → review card with GPS/WHO facts → region editor → "25 → 0" result.
+
+## 3. App content declarations
+**Privacy policy URL:** required. Suggest adding an "Android app" section to https://unredact.tools/privacy:
+> The unredact Android app processes photos entirely on your device. It does not request internet access, so it cannot transmit photos, results or any other data. It does not collect personal or device data, use analytics, or show ads. Clean copies are written to the app's private cache (cleared at the start of each session) and, only if you tap Save, to Pictures/unredact on your device. The app requests "media location" only so Android lets it read GPS tags it needs to show you; that data never leaves your phone.
+
+**Data safety form**
+| Question | Answer |
+|---|---|
+| Does your app collect or share any of the required user data types? | **No** |
+| Is all of the user data collected by your app encrypted in transit? | N/A (none collected) |
+| Do you provide a way for users to request that their data be deleted? | N/A (none collected) |
+
+Justification you can cite: manifest declares no `INTERNET` permission (verify: `aapt2 dump permissions app-release.apk`). Bundled libraries (ONNX Runtime, zxing-cpp) make no network calls without that permission.
+
+**Permissions**
+- `ACCESS_MEDIA_LOCATION`: not a restricted permission; no declaration form. Rationale (shown in-app): without it Android hides GPS from the scan while leaving it in the file.
+- No storage permissions: uses the system file picker, share intents, and MediaStore writes of its own files.
+
+**Content rating (IARC questionnaire):** category Utility/Productivity; answer No to violence, sexual content, gambling, user-generated content sharing, location sharing (the app shows location metadata to the user but does not share it). Expected: Everyone / PEGI 3.
+
+**Target audience:** 18+ (avoid "Designed for Families" obligations); not directed at children.
+
+**Ads:** No. **Government app:** No. **Financial features:** None. **Health:** None.
+
+## 4. Policy framing notes
+- Describe it as checking **your own** photos before sharing. Avoid "unredact other people's documents" phrasing in the listing; reviewers read the name literally.
+- Monetization later: digital unlocks sold in-app must use **Play Billing** (the site's token/credit model can't be sold in-app via outside payment).
+
+## 5. Pre-launch checks (YOU, on a device)
+- [ ] Share from Google Photos and from Samsung Gallery: GPS shows up (permission granted) and the motion photo is flagged
+- [ ] Group photo: faces boxed, blur toggle on by default, result shows faces gone on re-scan
+- [ ] Boarding pass screenshot: barcode flagged CRITICAL and blacked out
+- [ ] 48–200 MP photo: no crash (half-res note appears above 60 MP)
+- [ ] Play pre-launch report (runs automatically on upload to a test track): no crashes
