@@ -10,7 +10,7 @@ Everything Play Console asks for, pre-filled. Items marked **YOU** need your acc
   printf 'storeFile=/Users/cam/keys/unredact-upload.jks\nstorePassword=…\nkeyAlias=upload\nkeyPassword=…\n' > keystore.properties
   ./gradlew :app:bundleRelease   # -> app/build/outputs/bundle/release/app-release.aab
   ```
-- [ ] Enroll in Play App Signing (default). Upload the `.aab`, not an APK. Play serves per-ABI splits, so users download ~16 MB, not the 112 MB universal APK.
+- [ ] Enroll in Play App Signing (default). Upload the `.aab`, not an APK. Play serves per-ABI splits: ~3.5 MB download (universal APK is 4.8 MB).
 
 ## 2. Store listing
 **App name** (30 max): `unredact: Photo Metadata Scrub` (30)
@@ -64,7 +64,7 @@ Works with JPEG, PNG, WebP, HEIC and AVIF. From the makers of the unredact.tools
 | Is all of the user data collected by your app encrypted in transit? | N/A (none collected) |
 | Do you provide a way for users to request that their data be deleted? | N/A (none collected) |
 
-Justification you can cite: manifest declares no `INTERNET` permission (verify: `aapt2 dump permissions app-release.apk`). Bundled libraries (ONNX Runtime, zxing-cpp) make no network calls without that permission.
+Justification you can cite: manifest declares no `INTERNET` permission (verify: `aapt2 dump permissions app-release.apk`). Face detection is pure Kotlin; the only native library is zxing-cpp (barcode decoding), which has no network code.
 
 **Permissions**
 - `ACCESS_MEDIA_LOCATION`: not a restricted permission; no declaration form. Rationale (shown in-app): without it Android hides GPS from the scan while leaving it in the file.

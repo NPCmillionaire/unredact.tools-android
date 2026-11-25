@@ -16,6 +16,27 @@ object YuNet {
 
     data class Det(val x: Float, val y: Float, val w: Float, val h: Float, val score: Float)
 
+    val OUTPUTS = listOf("cls", "obj", "bbox").flatMap { k -> STRIDES.map { "${k}_$it" } }
+
+    /** The model, run by [TinyOnnx]. Thread-safe: weights are read-only and each run allocates its own buffers. */
+    class Model(onnx: ByteArray) {
+        private val net = TinyOnnx(onnx)
+
+        /** Raw output tensors for a 3x640x640 BGR (0..255) planar input. */
+        fun forward(chw: FloatArray): Map<String, FloatArray> {
+            require(chw.size == 3 * INPUT * INPUT)
+            return net.run(TinyOnnx.Tensor(intArrayOf(1, 3, INPUT, INPUT), chw), OUTPUTS).mapValues { it.value.data }
+        }
+
+        fun detect(chw: FloatArray, scoreThreshold: Float = 0.85f): List<Det> {
+            val o = forward(chw)
+            return decode(
+                STRIDES.associateWith { o.getValue("cls_$it") }, STRIDES.associateWith { o.getValue("obj_$it") },
+                STRIDES.associateWith { o.getValue("bbox_$it") }, scoreThreshold,
+            )
+        }
+    }
+
     /** [cls], [obj], [bbox] are keyed by stride; bbox has 4 floats per anchor. */
     fun decode(
         cls: Map<Int, FloatArray>, obj: Map<Int, FloatArray>, bbox: Map<Int, FloatArray>,

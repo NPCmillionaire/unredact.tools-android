@@ -73,7 +73,6 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.onnxruntime.android)
     implementation(libs.zxing.cpp)
     debugImplementation(libs.compose.ui.tooling)
 

@@ -110,12 +110,13 @@ object Scrubber {
             val r = Rect(max(0, b.x - pad), max(0, b.y - pad), min(bmp.width, b.x + b.w + pad), min(bmp.height, b.y + b.h + pad))
             if (r.width() < 2 || r.height() < 2) continue
             val roi = Bitmap.createBitmap(bmp, r.left, r.top, r.width(), r.height())
-            val tiny = Bitmap.createScaledBitmap(roi, 8, 8, true)
+            // 4x4 cells: coarse enough that neither people nor YuNet see a face (8x8 still scored 0.86; see FaceDetectorTest).
+            val tiny = Bitmap.createScaledBitmap(roi, 4, 4, true)
             val up = Bitmap.createScaledBitmap(tiny, r.width(), r.height(), true)
             val px = IntArray(r.width() * r.height())
             up.getPixels(px, 0, r.width(), 0, 0, r.width(), r.height())
             for (i in px.indices) {
-                val n = (rnd.nextGaussian() * 6).toInt()
+                val n = (rnd.nextGaussian() * 10).toInt()
                 val p = px[i]
                 val cr = ((p shr 16 and 0xFF) + n).coerceIn(0, 255)
                 val cg = ((p shr 8 and 0xFF) + n).coerceIn(0, 255)

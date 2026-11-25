@@ -4,10 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tools.unredact.app.core.YuNet
+import java.io.File
 import java.nio.ByteBuffer
+import javax.imageio.ImageIO
 import java.nio.ByteOrder
 
-/** Plain JVM: the decoder must reproduce OpenCV FaceDetectorYN from the same raw tensors. */
+/** Plain JVM: the pure-Kotlin forward pass and decoder must reproduce OpenCV on the same input. */
 class YuNetTest {
     private fun tensor(name: String): FloatArray {
         val b = ByteBuffer.wrap(fixture("yunet/$name.bin")).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
@@ -32,6 +34,48 @@ class YuNetTest {
             assertTrue("no match for OpenCV box ${r.toList()}: best $best", YuNet.iou(best, rd) > 0.95f)
             assertEquals(r[4], best.score.toDouble(), 0.01)
         }
+    }
+
+    private val model by lazy { YuNet.Model(File("src/main/assets/face_detection_yunet_2023mar.onnx").readBytes()) }
+
+    /** The exact 640x640 BGR canvas OpenCV saw, as planar floats 0..255. */
+    private fun input(): FloatArray {
+        val img = ImageIO.read(fixture("yunet/input.png").inputStream())
+        val n = YuNet.INPUT * YuNet.INPUT
+        val chw = FloatArray(3 * n)
+        for (y in 0 until YuNet.INPUT) for (x in 0 until YuNet.INPUT) {
+            val p = img.getRGB(x, y); val i = y * YuNet.INPUT + x
+            chw[i] = (p and 0xFF).toFloat(); chw[n + i] = ((p shr 8) and 0xFF).toFloat(); chw[2 * n + i] = ((p shr 16) and 0xFF).toFloat()
+        }
+        return chw
+    }
+
+    @Test fun forwardPassMatchesOpenCvTensors() {
+        val chw = input()
+        var out = model.forward(chw)
+        val ms = (1..8).minOf { val t0 = System.nanoTime(); out = model.forward(chw); (System.nanoTime() - t0) / 1_000_000 }
+        println("TinyOnnx YuNet forward, best of 8: $ms ms")
+        for (name in YuNet.OUTPUTS) {
+            val ref = tensor(name); val got = out.getValue(name)
+            assertEquals("$name length", ref.size, got.size)
+            var worst = 0f
+            for (i in ref.indices) worst = maxOf(worst, kotlin.math.abs(ref[i] - got[i]) / (1f + kotlin.math.abs(ref[i])))
+            assertTrue("$name differs from OpenCV by $worst", worst < 1e-3f)
+        }
+    }
+
+    @Test fun endToEndFindsTheSameFaces() {
+        val dets = model.detect(input())
+        val ref = reference()
+        assertEquals(ref.size, dets.size)
+        for (r in ref) {
+            val rd = YuNet.Det(r[0].toFloat(), r[1].toFloat(), r[2].toFloat(), r[3].toFloat(), r[4].toFloat())
+            assertTrue(dets.any { YuNet.iou(it, rd) > 0.95f && kotlin.math.abs(it.score - rd.score) < 0.01f })
+        }
+    }
+
+    @Test fun rejectsUnsupportedModels() {
+        assertTrue(runCatching { YuNet.Model(ByteArray(16) { 0x42 }) }.isFailure)
     }
 
     @Test fun nmsKeepsBestOfOverlaps() {

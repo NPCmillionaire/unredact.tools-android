@@ -1,8 +1,5 @@
 package tools.unredact.app.vision
 
-import ai.onnxruntime.OnnxTensor
-import ai.onnxruntime.OrtEnvironment
-import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -11,46 +8,24 @@ import android.graphics.Paint
 import android.graphics.Rect
 import tools.unredact.app.core.Box
 import tools.unredact.app.core.YuNet
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import zxingcpp.BarcodeReader
-import java.io.Closeable
-import java.nio.FloatBuffer
 import kotlin.math.max
 import kotlin.math.min
 
-/** YuNet face detector on ONNX Runtime (same model as the desktop tool). Runs fully on-device. */
-class FaceDetector(context: Context) : Closeable {
-    private val env = OrtEnvironment.getEnvironment()
-    private val session: OrtSession = env.createSession(
-        context.assets.open("face_detection_yunet_2023mar.onnx").use { it.readBytes() },
-        OrtSession.SessionOptions().apply { setIntraOpNumThreads(2) },
-    )
-    private val inputName = session.inputNames.first()
+/** YuNet face detector (same model as the desktop tool), run by the pure-Kotlin [YuNet.Model]. */
+class FaceDetector(context: Context) {
+    private val model = YuNet.Model(context.assets.open("face_detection_yunet_2023mar.onnx").use { it.readBytes() })
 
+    /** Tiles run in parallel; each worker letterboxes into its own 640x640 buffer. */
     fun detect(bitmap: Bitmap, minScore: Float = 0.85f): List<Box> {
-        val all = mutableListOf<YuNet.Det>()
-        val tile = Bitmap.createBitmap(YuNet.INPUT, YuNet.INPUT, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(tile)
-        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-        val pixels = IntArray(YuNet.INPUT * YuNet.INPUT)
-        val chw = FloatArray(3 * YuNet.INPUT * YuNet.INPUT)
-        for ((sx, sy, size) in YuNet.tiles(bitmap.width, bitmap.height)) {
-            canvas.drawColor(Color.BLACK)
-            val scale = YuNet.INPUT.toFloat() / size
-            val src = Rect(sx, sy, min(bitmap.width, sx + size), min(bitmap.height, sy + size))
-            val dst = Rect(0, 0, (src.width() * scale).toInt(), (src.height() * scale).toInt())
-            canvas.drawBitmap(bitmap, src, dst, paint)
-            tile.getPixels(pixels, 0, YuNet.INPUT, 0, 0, YuNet.INPUT, YuNet.INPUT)
-            val plane = YuNet.INPUT * YuNet.INPUT
-            for (i in 0 until plane) { // BGR planes, 0..255, like cv2.dnn.blobFromImage
-                val p = pixels[i]
-                chw[i] = (p and 0xFF).toFloat()
-                chw[plane + i] = ((p shr 8) and 0xFF).toFloat()
-                chw[2 * plane + i] = ((p shr 16) and 0xFF).toFloat()
-            }
-            val dets = run(chw, minScore)
-            for (d in dets) all += YuNet.Det(sx + d.x / scale, sy + d.y / scale, d.w / scale, d.h / scale, d.score)
-        }
-        tile.recycle()
+        val tiles = YuNet.tiles(bitmap.width, bitmap.height)
+        val threads = min(tiles.size, Runtime.getRuntime().availableProcessors().coerceIn(1, 4))
+        val pool = Executors.newFixedThreadPool(threads)
+        val all = try {
+            tiles.map { t -> pool.submit(Callable { runTile(bitmap, t, minScore) }) }.flatMap { it.get() }
+        } finally { pool.shutdown() }
         return YuNet.nms(all, 0.3f).map { d ->
             val x = max(0, d.x.toInt()); val y = max(0, d.y.toInt())
             Box(x, y, min(bitmap.width - x, d.w.toInt()), min(bitmap.height - y, d.h.toInt()), "face",
@@ -58,25 +33,28 @@ class FaceDetector(context: Context) : Closeable {
         }.filter { it.w > 0 && it.h > 0 }
     }
 
-    private fun run(chw: FloatArray, minScore: Float): List<YuNet.Det> {
-        val shape = longArrayOf(1, 3, YuNet.INPUT.toLong(), YuNet.INPUT.toLong())
-        OnnxTensor.createTensor(env, FloatBuffer.wrap(chw), shape).use { input ->
-            session.run(mapOf(inputName to input)).use { out ->
-                fun get(name: String): FloatArray {
-                    val t = out.get(name).get() as OnnxTensor
-                    val fb = t.floatBuffer
-                    return FloatArray(fb.remaining()).also { fb.get(it) }
-                }
-                val s = YuNet.STRIDES
-                return YuNet.decode(
-                    s.associateWith { get("cls_$it") }, s.associateWith { get("obj_$it") },
-                    s.associateWith { get("bbox_$it") }, minScore,
-                )
+    private fun runTile(bitmap: Bitmap, t: Triple<Int, Int, Int>, minScore: Float): List<YuNet.Det> {
+        val (sx, sy, size) = t
+        val n = YuNet.INPUT
+        val tile = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        try {
+            val scale = n.toFloat() / size
+            val src = Rect(sx, sy, min(bitmap.width, sx + size), min(bitmap.height, sy + size))
+            val dst = Rect(0, 0, (src.width() * scale).toInt(), (src.height() * scale).toInt())
+            Canvas(tile).apply { drawColor(Color.BLACK); drawBitmap(bitmap, src, dst, Paint(Paint.FILTER_BITMAP_FLAG)) }
+            val pixels = IntArray(n * n)
+            tile.getPixels(pixels, 0, n, 0, 0, n, n)
+            val plane = n * n
+            val chw = FloatArray(3 * plane)
+            for (i in 0 until plane) { // BGR planes, 0..255, like cv2.dnn.blobFromImage
+                val p = pixels[i]
+                chw[i] = (p and 0xFF).toFloat()
+                chw[plane + i] = ((p shr 8) and 0xFF).toFloat()
+                chw[2 * plane + i] = ((p shr 16) and 0xFF).toFloat()
             }
-        }
+            return model.detect(chw, minScore).map { d -> YuNet.Det(sx + d.x / scale, sy + d.y / scale, d.w / scale, d.h / scale, d.score) }
+        } finally { tile.recycle() }
     }
-
-    override fun close() = session.close()
 }
 
 /** QR / barcode reader (zxing-cpp, Apache-2.0, no network). */

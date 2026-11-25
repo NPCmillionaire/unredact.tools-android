@@ -1,7 +1,7 @@
 """Reference outputs for the Kotlin YuNet decoder.
 
 Letterboxes crew_nasa_pd.jpg (NASA, public domain) to 640x640 the same way FaceDetector.kt does,
-runs the raw model with OpenCV DNN, dumps every output tensor, and records what OpenCV's own
+saves that 640x640 input, runs the raw model with OpenCV DNN, dumps every output tensor, and records what OpenCV's own
 FaceDetectorYN finds on the same input. The Kotlin test decodes the raw tensors and must agree.
 Usage: fixtures-src/.venv/bin/python -I fixtures-src/make_yunet_reference.py
 """
@@ -23,6 +23,7 @@ scale = 640 / max(h, w)
 canvas = np.zeros((640, 640, 3), np.uint8)
 small = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_LINEAR)
 canvas[: small.shape[0], : small.shape[1]] = small
+cv2.imwrite(os.path.join(OUT, "input.png"), canvas)  # lossless: the Kotlin forward pass runs on these exact pixels
 
 net = cv2.dnn.readNet(MODEL)
 net.setInput(cv2.dnn.blobFromImage(canvas))  # BGR, no mean/scale: what YuNet expects
