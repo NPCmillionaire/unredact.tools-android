@@ -18,7 +18,7 @@ See what your photos give away, then scrub it. The phone counterpart of [unredac
 ## Build & test
 ```sh
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-./gradlew :app:testDebugUnitTest      # 31 JVM tests (Robolectric, native graphics)
+./gradlew :app:testDebugUnitTest      # 33 JVM tests (Robolectric, native graphics)
 ./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:bundleRelease          # needs keystore.properties, see PLAY_STORE.md
@@ -35,7 +35,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 - **UI:** `ScreenshotTest` drives the real share flow (intent → analysis → region editor → scrub → done) and renders every screen; the store screenshots in `store/` come from it.
 
-Not covered by JVM tests (needs a device): zxing-cpp native calls, HEIC/AVIF decode, share-sheet integration.
+Not covered by JVM tests: zxing-cpp native calls, HEIC/AVIF decode, share-sheet integration. These were checked by hand on an Android 37 emulator with the release APK (see PLAY_STORE.md §5).
 
 ## Known gaps / next
 - v1.1: PDFs and Office docs, OCR-based text redaction, license plates.

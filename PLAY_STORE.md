@@ -59,8 +59,8 @@ fixtures-src/.venv/bin/python -I fixtures-src/make_feature_graphic.py
 The demo photo is a public-domain NASA portrait with invented Pixel metadata (`fixtures-src/make_showcase.py`).
 
 ## 3. App content declarations
-**Privacy policy URL:** required. Suggest adding an "Android app" section to https://unredact.tools/privacy:
-> The unredact Android app processes photos entirely on your device. It does not request internet access, so it cannot transmit photos, results or any other data. It does not collect personal or device data, use analytics, or show ads. Clean copies are written to the app's private cache (cleared at the start of each session) and, only if you tap Save, to Pictures/unredact on your device. The app requests "media location" only so Android lets it read GPS tags it needs to show you; that data never leaves your phone.
+**Privacy policy URL:** `https://unredact.tools/privacy#android`. The section is in PR #4 of the desktop repo (based on `chrome-extension`); **/privacy is a 404 until that's deployed.** Text:
+> The unredact Android app processes photos entirely on your device. It does not request internet access, so it cannot transmit photos, results or any other data. It does not collect personal or device data, use analytics, or show ads. Clean copies are written to the app's private cache (deleted after an hour) and, only if you tap Save, to Pictures/unredact on your device. The app requests "media location" only so Android lets it read GPS tags it needs to show you; that data never leaves your phone.
 
 **Data safety form**
 | Question | Answer |
@@ -85,9 +85,15 @@ Justification you can cite: manifest declares no `INTERNET` permission (verify: 
 - Describe it as checking **your own** photos before sharing. Avoid "unredact other people's documents" phrasing in the listing; reviewers read the name literally.
 - Monetization later: digital unlocks sold in-app must use **Play Billing** (the site's token/credit model can't be sold in-app via outside payment).
 
-## 5. Pre-launch checks (YOU, on a device)
-- [ ] Share from Google Photos and from Samsung Gallery: GPS shows up (permission granted) and the motion photo is flagged
-- [ ] Group photo: faces boxed, blur toggle on by default, result shows faces gone on re-scan
-- [ ] Boarding pass screenshot: barcode flagged CRITICAL and blacked out
-- [ ] 48–200 MP photo: no crash (half-res note appears above 60 MP)
+## 5. Pre-launch checks
+Done on an Android 37 emulator with the signed, R8-minified release APK (2026-11-25):
+- [x] Picker, 4 photos at once (JPEG, HEIC, PNG screenshot, QR photo): all decoded; HEIC GPS shown
+- [x] Pixel-style photo: GPS, serial, owner, motion-photo video flagged; 3 faces found, blur on by default
+- [x] Boarding-pass PDF417 decoded and parsed (name + booking ref, CRITICAL); Wi-Fi QR decoded; both blacked out
+- [x] Scrub all → every card 0 leaks; Save → Pictures/unredact; the desktop scanner also reports no leaks on the saved files
+- [x] Share sheet opens with all 4 copies (we're excluded from our own sheet)
+- [x] Location permission denied: Android really does hide GPS (report drops it), and the review screen now says so
+- [ ] **YOU, on a real phone:** share from Google Photos / Samsung Gallery (adb can't grant media URIs, so the share-in path was only tested via the picker), and a 48–200 MP photo
 - [ ] Play pre-launch report (runs automatically on upload to a test track): no crashes
+
+Note for the listing: on Android 13+, asking for media location shows the system "Allow unredact to access photos and videos?" dialog. Home explains why before you tap Choose photos; the review screen explains what's missing if you say no.

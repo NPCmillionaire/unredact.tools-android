@@ -63,7 +63,13 @@ object Files {
     private fun cleanDir(ctx: Context) = File(ctx.cacheDir, "clean").apply { mkdirs() }
 
     /** Wipe previous outputs: clean copies only live until the next session. */
-    fun clearCache(ctx: Context) { cleanDir(ctx).listFiles()?.forEach { it.delete() } }
+    /**
+     * Delete clean copies older than [maxAgeMs]. Not all of them at once: an app you shared to may
+     * still be reading its copy (messengers upload lazily), and a copy shared back into us is one.
+     */
+    fun clearCache(ctx: Context, maxAgeMs: Long = 60 * 60 * 1000L, now: Long = System.currentTimeMillis()) {
+        cleanDir(ctx).listFiles()?.forEach { if (now - it.lastModified() > maxAgeMs) it.delete() }
+    }
 
     /**
      * A neutral file name. Original names often carry the capture date/time
@@ -87,7 +93,9 @@ object Files {
         send.type = mime
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = android.content.ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }
-        return Intent.createChooser(send, null)
+        return Intent.createChooser(send, null).putExtra(
+            Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(android.content.ComponentName(ctx, tools.unredact.app.MainActivity::class.java)),
+        )
     }
 
     /** Save into Pictures/unredact. No permission needed on Android 10+ for our own files. */

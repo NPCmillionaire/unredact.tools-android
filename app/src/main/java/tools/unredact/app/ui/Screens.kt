@@ -84,6 +84,14 @@ fun HomeScreen(onPick: () -> Unit, locationDenied: Boolean) {
             "Faster: in Photos or Gallery, tap Share → Scrub with unredact.",
             style = MaterialTheme.typography.bodySmall, color = Ink.dim,
         )
+        if (!locationDenied && !tools.unredact.app.io.Files.hasMediaLocation(LocalContext.current)) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Android will ask to let unredact access photos. Say yes so it can read the GPS tags Android otherwise hides. " +
+                    "It still opens only the photos you choose or share.",
+                style = MaterialTheme.typography.bodySmall, color = Ink.dim,
+            )
+        }
         if (locationDenied) {
             Spacer(Modifier.height(20.dp))
             Notice(
@@ -119,6 +127,7 @@ fun Notice(text: String) {
 fun ReviewScreen(vm: AppViewModel) {
     val loading = vm.items.any { it.loading }
     val ready = vm.items.count { it.report?.format?.let { f -> f != "unknown" } == true }
+    val gpsHidden = !tools.unredact.app.io.Files.hasMediaLocation(LocalContext.current)
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Header(
             if (vm.items.size == 1) "What this photo gives away" else "What ${vm.items.size} photos give away",
@@ -128,6 +137,11 @@ fun ReviewScreen(vm: AppViewModel) {
             Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // Verified on Android 37: without the permission, GPS is silently missing from what we can read.
+            if (gpsHidden) item(key = "no-location") {
+                Notice("Android is hiding GPS tags from unredact (media location access is off), so these reports can't show " +
+                    "where photos were taken. The tags are still in the files. Clean copies drop them either way.")
+            }
             items(vm.items, key = { it.id }) { ItemCard(it, vm) }
         }
         BottomBar {

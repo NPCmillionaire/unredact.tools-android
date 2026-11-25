@@ -76,6 +76,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             // Default the switches on: if we found faces/codes you most likely want them gone.
                             item.options = ScrubOptions(blurFaces = r.faces.isNotEmpty(), redactCodes = r.codes.isNotEmpty())
                         }
+                    } catch (_: SecurityException) {
+                        item.error = "Android didn't give unredact access to this photo. Share it again from your gallery, or use Choose photos."
+                    } catch (_: java.io.FileNotFoundException) {
+                        item.error = "This photo is no longer there. It may have been moved or deleted."
                     } catch (t: Throwable) {
                         item.error = t.message ?: t.javaClass.simpleName
                     }
