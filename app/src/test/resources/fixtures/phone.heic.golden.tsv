@@ -1,0 +1,10 @@
+CRITICAL	Exact GPS coordinates
+HIGH	City
+HIGH	Author
+MEDIUM	Camera / phone make
+MEDIUM	Camera / phone model
+MEDIUM	Taken at
+MEDIUM	Altitude
+MEDIUM	Compass direction camera faced
+MEDIUM	Original document ID (links to source file)
+LOW	Creator tool

@@ -1,0 +1,25 @@
+CRITICAL	Exact GPS coordinates
+CRITICAL	Embedded video (motion photo)
+HIGH	Camera body serial number
+HIGH	Lens serial number
+HIGH	Camera owner name
+HIGH	Artist
+HIGH	Embedded EXIF thumbnail has a DIFFERENT aspect ratio than the image - it likely shows the original, uncropped photo
+HIGH	City
+HIGH	Author
+HIGH	By-line (creator)
+HIGH	City
+HIGH	Country
+HIGH	Windows username in path
+MEDIUM	Camera / phone make
+MEDIUM	Camera / phone model
+MEDIUM	Taken at
+MEDIUM	Timezone offset (narrows region)
+MEDIUM	Vendor MakerNote blob
+MEDIUM	Altitude
+MEDIUM	Compass direction camera faced
+MEDIUM	Original document ID (links to source file)
+MEDIUM	Embedded comment
+LOW	Software
+LOW	Last modified
+LOW	Creator tool
