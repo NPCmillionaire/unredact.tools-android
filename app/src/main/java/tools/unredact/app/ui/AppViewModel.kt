@@ -20,6 +20,7 @@ import tools.unredact.app.io.Files
 import tools.unredact.app.scrub.Analysis
 import tools.unredact.app.scrub.Analyzer
 import tools.unredact.app.scrub.Outcome
+import tools.unredact.app.scrub.PdfRaster
 import tools.unredact.app.scrub.PixelDetectors
 import tools.unredact.app.scrub.ScrubOptions
 import tools.unredact.app.vision.CodeDetector
@@ -54,7 +55,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         override fun faces(bitmap: Bitmap) = face.detect(bitmap)
         override fun codes(bitmap: Bitmap) = CodeDetector.detect(bitmap)
     }
-    private val analyzer = Analyzer(detectorsOverride ?: detectors)
+    private val analyzer = Analyzer(detectorsOverride ?: detectors, PdfRaster(app))
     private val gate = Semaphore(2) // keep peak memory sane on batch picks
 
     fun open(uris: List<Uri>, viaShare: Boolean) {
@@ -77,9 +78,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             item.options = ScrubOptions(blurFaces = r.faces.isNotEmpty(), redactCodes = r.codes.isNotEmpty())
                         }
                     } catch (_: SecurityException) {
-                        item.error = "Android didn't give unredact access to this photo. Share it again from your gallery, or use Choose photos."
+                        item.error = "Android didn't give unredact access to this file. Share it again, or use Choose files."
                     } catch (_: java.io.FileNotFoundException) {
-                        item.error = "This photo is no longer there. It may have been moved or deleted."
+                        item.error = "This file is no longer there. It may have been moved or deleted."
                     } catch (t: Throwable) {
                         item.error = t.message ?: t.javaClass.simpleName
                     }
@@ -100,7 +101,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     val o = withContext(Dispatchers.Default) { analyzer.scrub(item.analysis!!, item.options) }
                     item.cleanFile = withContext(Dispatchers.IO) { Files.writeClean(ctx, o.scrubbed.bytes, o.scrubbed.ext) }
-                    item.cleanPreview = withContext(Dispatchers.Default) { Analyzer.previewOf(o.scrubbed.bitmap) }
+                    item.cleanPreview = withContext(Dispatchers.Default) {
+                        o.scrubbed.bitmap?.let { Analyzer.previewOf(it) }
+                    }
                     item.outcome = o
                 } catch (t: Throwable) {
                     item.error = "Scrub failed: ${t.message ?: t.javaClass.simpleName}"
@@ -119,7 +122,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val n = withContext(Dispatchers.IO) {
                 cleanFiles().count { (f, mime) -> runCatching { Files.saveToGallery(ctx, f, mime) }.isSuccess }
             }
-            message = if (n > 0) "Saved $n clean ${if (n == 1) "copy" else "copies"} to Pictures/unredact" else "Could not save"
+            message = if (n > 0) "Saved $n clean ${if (n == 1) "copy" else "copies"} (photos to Pictures/unredact, documents to Downloads/unredact)" else "Could not save"
         }
     }
 

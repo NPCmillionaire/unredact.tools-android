@@ -72,16 +72,17 @@ fun HomeScreen(onPick: () -> Unit, locationDenied: Boolean) {
         Spacer(Modifier.height(20.dp))
         Text(
             "Photos carry GPS coordinates, phone serial numbers, hidden video, uncropped thumbnails and more. " +
+                "PDFs and Office documents carry authors, comments, tracked changes and attachments. " +
                 "unredact shows you what's in them in plain English, then makes a clean copy and checks it.",
             style = MaterialTheme.typography.bodyLarge, color = Ink.muted,
         )
         Spacer(Modifier.height(32.dp))
         Button(
             onClick = onPick, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(10.dp),
-        ) { Text("Choose photos", style = MaterialTheme.typography.labelLarge) }
+        ) { Text("Choose files", style = MaterialTheme.typography.labelLarge) }
         Spacer(Modifier.height(12.dp))
         Text(
-            "Faster: in Photos or Gallery, tap Share → Scrub with unredact.",
+            "Faster: share a photo or document to unredact from any app.",
             style = MaterialTheme.typography.bodySmall, color = Ink.dim,
         )
         if (!locationDenied && !tools.unredact.app.io.Files.hasMediaLocation(LocalContext.current)) {
@@ -104,7 +105,7 @@ fun HomeScreen(onPick: () -> Unit, locationDenied: Boolean) {
             Icon(Icons.Default.Lock, null, tint = Ink.ok, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                "No internet permission. Your photos never leave this phone.",
+                "No internet permission. Your files never leave this phone.",
                 style = MaterialTheme.typography.bodySmall, color = Ink.muted,
             )
         }
@@ -130,7 +131,7 @@ fun ReviewScreen(vm: AppViewModel) {
     val gpsHidden = !tools.unredact.app.io.Files.hasMediaLocation(LocalContext.current)
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Header(
-            if (vm.items.size == 1) "What this photo gives away" else "What ${vm.items.size} photos give away",
+            if (vm.items.size == 1) "What this file gives away" else "What ${vm.items.size} files give away",
             onBack = vm::reset,
         )
         LazyColumn(
@@ -221,6 +222,16 @@ private fun ItemCard(item: Item, vm: AppViewModel) {
                     "Boarding passes, tickets and labels decode to names and booking numbers",
                     item.options.redactCodes,
                 ) { item.options = item.options.copy(redactCodes = it) }
+                if (r.pixelated.isNotEmpty()) ToggleRow(
+                    "Black out ${r.pixelated.size} pixelated region${if (r.pixelated.size == 1) "" else "s"}",
+                    "Mosaics over text can be un-pixelated; a solid box cannot",
+                    item.options.redactPixelated,
+                ) { item.options = item.options.copy(redactPixelated = it) }
+                if (r.printerDots != null) ToggleRow(
+                    "Remove printer tracking dots",
+                    "Faint yellow dots that identify the printer, and often its serial number and print time",
+                    item.options.removeDots,
+                ) { item.options = item.options.copy(removeDots = it) }
                 if (item.preview != null) OutlinedButton(
                     onClick = { vm.editing = item }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                     shape = RoundedCornerShape(10.dp),

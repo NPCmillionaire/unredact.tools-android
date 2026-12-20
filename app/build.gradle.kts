@@ -13,15 +13,15 @@ val keystoreProps = Properties().apply {
 android {
     namespace = "tools.unredact.app"
     compileSdk {
-        version = release(37) { minorApiLevel = 0 }
+        version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
         applicationId = "tools.unredact.app"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
@@ -74,6 +74,7 @@ dependencies {
     implementation(libs.compose.material.icons)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.zxing.cpp)
+    implementation(libs.pdfbox.android)
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)

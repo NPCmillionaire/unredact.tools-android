@@ -38,6 +38,11 @@ class Report(val label: String) {
     /** Pixel-level detections, kept so the scrub screen can offer to redact them. */
     val faces = mutableListOf<Box>()
     val codes = mutableListOf<Box>()
+    /** Mosaic-pixelated regions (possibly reversible); offered as solid-box redactions. */
+    val pixelated = mutableListOf<Box>()
+    /** Faint yellow tracking-dot grid, if the page carries one. */
+    var printerDots: PrinterDots.Detected? = null
+    var printerDotsDecoded: PrinterDots.Decoded? = null
 
     fun add(sev: Severity, cat: Category, title: String, detail: String = "", source: String = "") {
         if (findings.any { it.title == title && it.detail == detail && it.source == source }) return

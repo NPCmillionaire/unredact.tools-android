@@ -17,6 +17,17 @@ import java.security.SecureRandom
 object Files {
     const val MAX_BYTES = 150L * 1024 * 1024
 
+    /** What the picker and share target accept. */
+    val PICK_MIME_TYPES = arrayOf(
+        "image/*", "application/pdf",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "application/vnd.ms-word.document.macroEnabled.12",
+        "application/vnd.ms-excel.sheet.macroEnabled.12",
+        "application/vnd.ms-powerpoint.presentation.macroEnabled.12",
+    )
+
     fun hasMediaLocation(ctx: Context) =
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
 
@@ -87,7 +98,7 @@ object Files {
 
     fun shareIntent(ctx: Context, files: List<Pair<File, String>>): Intent {
         val uris = ArrayList(files.map { shareUri(ctx, it.first) })
-        val mime = files.map { it.second }.distinct().singleOrNull() ?: "image/*"
+        val mime = files.map { it.second }.distinct().singleOrNull() ?: "*/*"
         val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
         else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
         send.type = mime
@@ -98,16 +109,23 @@ object Files {
         )
     }
 
-    /** Save into Pictures/unredact. No permission needed on Android 10+ for our own files. */
+    /**
+     * Save an image into Pictures/unredact, or a document into Downloads/unredact.
+     * No permission needed on Android 10+ for our own files.
+     */
     fun saveToGallery(ctx: Context, f: File, mime: String): Uri {
         val cr = ctx.contentResolver
+        val isImage = mime.startsWith("image/")
         val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, f.name)
-            put(MediaStore.Images.Media.MIME_TYPE, mime)
-            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/unredact")
-            put(MediaStore.Images.Media.IS_PENDING, 1)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, f.name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH,
+                (if (isImage) Environment.DIRECTORY_PICTURES else Environment.DIRECTORY_DOWNLOADS) + "/unredact")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val uri = cr.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
+        val collection = if (isImage) MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            else MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val uri = cr.insert(collection, values)
             ?: error("Could not create gallery entry")
         cr.openOutputStream(uri)?.use { it.write(f.readBytes()) } ?: error("Could not write to gallery")
         cr.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)

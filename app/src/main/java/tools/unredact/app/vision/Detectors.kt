@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import tools.unredact.app.core.Box
+import tools.unredact.app.core.Pixelation
+import tools.unredact.app.core.PrinterDots
 import tools.unredact.app.core.YuNet
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
@@ -54,6 +56,34 @@ class FaceDetector(context: Context) {
             }
             return model.detect(chw, minScore).map { d -> YuNet.Det(sx + d.x / scale, sy + d.y / scale, d.w / scale, d.h / scale, d.score) }
         } finally { tile.recycle() }
+    }
+}
+
+/** Printer tracking dots (pure Kotlin; see core/PrinterDots.kt). */
+object DotDetector {
+    fun analyze(bitmap: Bitmap): Pair<PrinterDots.Detected?, PrinterDots.Decoded?> {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w.toLong() * h < 400_000) return null to null
+        val px = IntArray(w * h)
+        bitmap.getPixels(px, 0, w, 0, 0, w, h)
+        val detected = PrinterDots.detect(px, w, h) ?: return null to null
+        return detected to PrinterDots.decode(px, w, h)
+    }
+}
+
+/** Mosaic-pixelation detector (pure Kotlin; see core/Pixelation.kt). */
+object PixelationDetector {
+    fun detect(bitmap: Bitmap): List<Pixelation.Region> {
+        val w = bitmap.width
+        val h = bitmap.height
+        val px = IntArray(w * h)
+        bitmap.getPixels(px, 0, w, 0, 0, w, h)
+        val gray = FloatArray(w * h) {
+            val p = px[it]
+            0.299f * ((p shr 16) and 0xFF) + 0.587f * ((p shr 8) and 0xFF) + 0.114f * (p and 0xFF)
+        }
+        return Pixelation.detect(gray, w, h)
     }
 }
 

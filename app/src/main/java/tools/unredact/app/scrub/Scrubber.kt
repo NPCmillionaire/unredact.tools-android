@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Build
 import tools.unredact.app.core.Box
+import tools.unredact.app.core.PrinterDots
 import tools.unredact.app.core.Report
 import tools.unredact.app.core.stripContainer
 import java.io.ByteArrayOutputStream
@@ -19,11 +20,15 @@ import kotlin.math.min
 data class ScrubOptions(
     val blurFaces: Boolean = false,
     val redactCodes: Boolean = false,
+    /** Solid-black the mosaic regions the scan found (they may be reversible). */
+    val redactPixelated: Boolean = false,
+    /** Whiten the faint yellow printer tracking dots, when the scan found any. */
+    val removeDots: Boolean = true,
     /** Manual black boxes, in display (already-rotated) pixel coordinates. */
     val regions: List<Box> = emptyList(),
 )
 
-class Scrubbed(val bytes: ByteArray, val ext: String, val mime: String, val notes: List<String>, val bitmap: Bitmap)
+class Scrubbed(val bytes: ByteArray, val ext: String, val mime: String, val notes: List<String>, val bitmap: Bitmap?)
 
 /**
  * Rebuild the image from visible pixels only (port of image.sanitize_image_bytes):
@@ -61,6 +66,10 @@ object Scrubber {
             black += before.codes.map { it.scaled() }
             notes += "blacked out ${before.codes.size} QR/barcode(s)"
         }
+        if (opts.redactPixelated && before.pixelated.isNotEmpty()) {
+            black += before.pixelated.map { it.scaled() }
+            notes += "blacked out ${before.pixelated.size} pixelated region(s)"
+        }
         if (opts.regions.isNotEmpty()) {
             black += opts.regions
             notes += "blacked out ${opts.regions.size} region(s) you marked"
@@ -69,6 +78,15 @@ object Scrubber {
         if (opts.blurFaces && before.faces.isNotEmpty()) {
             blurFaces(bmp, before.faces.map { it.scaled() })
             notes += "blurred ${before.faces.size} face(s)"
+        }
+        if (opts.removeDots && before.printerDots != null) {
+            val px = IntArray(bmp.width * bmp.height)
+            bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+            val n = PrinterDots.remove(px, bmp.width, bmp.height)
+            if (n > 0) {
+                bmp.setPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                notes += "removed printer tracking dots"
+            }
         }
 
         val (fmt, ext, mime) = when (before.format) {

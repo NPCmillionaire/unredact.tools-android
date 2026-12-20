@@ -41,13 +41,14 @@ class MainActivity : ComponentActivity() {
     /** Ask for media location right before reading files; either answer continues. */
     private val askLocation = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         locationDenied = !granted
-        pending?.let { (uris, share) -> if (uris.isEmpty()) pick.launch(arrayOf("image/*")) else vm.open(uris, share) }
+        pending?.let { (uris, share) -> if (uris.isEmpty()) pick.launch(Files.PICK_MIME_TYPES) else vm.open(uris, share) }
         pending = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext)
         if (savedInstanceState == null) handle(intent)
         setContent {
             UnredactTheme {
@@ -93,7 +94,7 @@ class MainActivity : ComponentActivity() {
     private fun withLocation(uris: List<Uri>, share: Boolean) {
         if (Files.hasMediaLocation(this)) {
             locationDenied = false
-            if (uris.isEmpty()) pick.launch(arrayOf("image/*")) else vm.open(uris, share)
+            if (uris.isEmpty()) pick.launch(Files.PICK_MIME_TYPES) else vm.open(uris, share)
         } else {
             pending = uris to share
             askLocation.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)

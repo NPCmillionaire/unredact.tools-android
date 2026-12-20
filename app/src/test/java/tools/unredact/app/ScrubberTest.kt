@@ -48,7 +48,7 @@ class ScrubberTest {
         assertEquals(20, o.after.width)
         assertEquals(40, o.after.height)
         assertEquals(1, o.after.orientation)
-        val top = o.scrubbed.bitmap.getPixel(10, 5)
+        val top = o.scrubbed.bitmap!!.getPixel(10, 5)
         val bottom = o.scrubbed.bitmap.getPixel(10, 35)
         assertTrue("top should be red, was ${Integer.toHexString(top)}", Color.red(top) > 200 && Color.blue(top) < 60)
         assertTrue("bottom should be blue, was ${Integer.toHexString(bottom)}", Color.blue(bottom) > 200 && Color.red(bottom) < 60)
@@ -57,7 +57,7 @@ class ScrubberTest {
     @Test fun manualRegionsAreSolidBlack() {
         val a = noDetectors.analyze(fixture("clean.jpg"), "c")
         val o = noDetectors.scrub(a, ScrubOptions(regions = listOf(Box(10, 10, 20, 10))))
-        val px = o.scrubbed.bitmap.getPixel(20, 15)
+        val px = o.scrubbed.bitmap!!.getPixel(20, 15)
         assertTrue("expected black, got ${Integer.toHexString(px)}", Color.red(px) < 20 && Color.green(px) < 20 && Color.blue(px) < 20)
         assertTrue(o.scrubbed.notes.any { "region" in it })
     }
